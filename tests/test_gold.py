@@ -93,7 +93,6 @@ def _ts(s):
 
 
 class TestDailyRevenue:
-
     def _run(self, spark, rows, tmp_path):
         orders = make_orders(spark, rows)
         delta_path = str(tmp_path / "silver_orders")
@@ -137,7 +136,6 @@ class TestDailyRevenue:
 
 
 class TestInventoryRisk:
-
     def _run(self, spark, order_rows, inv_rows, tmp_path):
         orders = make_orders(spark, order_rows)
         inventory = make_inventory(spark, inv_rows)
@@ -215,7 +213,6 @@ class TestInventoryRisk:
 
 
 class TestPriceAnomalies:
-
     def _run(self, spark, rows, tmp_path):
         events = make_price_events(spark, rows)
         events_path = str(tmp_path / "silver_price_events")
