@@ -206,6 +206,96 @@ class TestInventoryRisk:
         row = risk.filter(F.col("product_id") == "SKU-001").first()
         assert row["risk_level"] == "NORMAL"
 
+    # --- Boundary / edge cases (#31) -------------------------------------
+    # 負在庫・0 以下合計の仕様は未確定。以下の負在庫・欠落系は現状の挙動を固定する
+    # 特性テストであり、望ましい仕様を表すものではない。
+
+    @staticmethod
+    def _sale(order_id, qty, ts, product="SKU-001"):
+        return (order_id, product, "web", qty, 1000.0, _ts(ts), "t", "f")
+
+    @staticmethod
+    def _stock(qty, warehouse="tokyo", product="SKU-001"):
+        return (product, warehouse, qty, _ts("2026-07-12T12:00:00Z"), None, "t", "f")
+
+    def _risk_row(self, spark, order_rows, inv_rows, tmp_path, product="SKU-001"):
+        risk = self._run(spark, order_rows, inv_rows, tmp_path)
+        return risk.filter(F.col("product_id") == product).first()
+
+    def test_exactly_3_days_is_high_not_critical(self, spark, tmp_path):
+        # stock=30, avg=10 → days=3.0。CRITICAL は days < 3 なので境界は HIGH
+        orders = [self._sale("ORD-001", 10, "2026-07-12T12:00:00Z")]
+        row = self._risk_row(spark, orders, [self._stock(30)], tmp_path)
+        assert row["days_of_stock"] == pytest.approx(3.0)
+        assert row["risk_level"] == "HIGH"
+
+    def test_exactly_7_days_is_normal_not_high(self, spark, tmp_path):
+        # stock=70, avg=10 → days=7.0。HIGH は days < 7 なので境界は NORMAL
+        orders = [self._sale("ORD-001", 10, "2026-07-12T12:00:00Z")]
+        row = self._risk_row(spark, orders, [self._stock(70)], tmp_path)
+        assert row["days_of_stock"] == pytest.approx(7.0)
+        assert row["risk_level"] == "NORMAL"
+
+    def test_zero_stock_with_sales_is_critical(self, spark, tmp_path):
+        # 現状の挙動を固定。仕様は未確定: 在庫 0 で売上ありなら days_of_stock=0 で CRITICAL
+        orders = [self._sale("ORD-001", 10, "2026-07-12T12:00:00Z")]
+        row = self._risk_row(spark, orders, [self._stock(0)], tmp_path)
+        assert row["days_of_stock"] == pytest.approx(0.0)
+        assert row["risk_level"] == "CRITICAL"
+
+    def test_negative_stock_with_sales_characterization(self, spark, tmp_path):
+        # 現状の挙動を固定。仕様は未確定: 負在庫は負の days_of_stock になり CRITICAL
+        orders = [self._sale("ORD-001", 10, "2026-07-12T12:00:00Z")]
+        row = self._risk_row(spark, orders, [self._stock(-10)], tmp_path)
+        assert row["current_quantity"] == -10
+        assert row["days_of_stock"] == pytest.approx(-1.0)
+        assert row["risk_level"] == "CRITICAL"
+
+    def test_negative_stock_without_sales_characterization(self, spark, tmp_path):
+        # 現状の挙動を固定。仕様は未確定: 売上なしなら days_of_stock は null で NORMAL
+        row = self._risk_row(spark, [], [self._stock(-10)], tmp_path)
+        assert row["current_quantity"] == -10
+        assert row["days_of_stock"] is None
+        assert row["risk_level"] == "NORMAL"
+
+    def test_stock_summed_across_warehouses(self, spark, tmp_path):
+        inv = [self._stock(20, "tokyo"), self._stock(30, "osaka")]
+        orders = [self._sale("ORD-001", 10, "2026-07-12T12:00:00Z")]
+        row = self._risk_row(spark, orders, inv, tmp_path)
+        assert row["current_quantity"] == 50
+        assert row["days_of_stock"] == pytest.approx(5.0)
+
+    def test_avg_daily_sales_over_multiple_days(self, spark, tmp_path):
+        # 2 日に 10 と 20 → 合計 30 / active_days 2 = 15
+        orders = [
+            self._sale("ORD-001", 10, "2026-07-12T12:00:00Z"),
+            self._sale("ORD-002", 20, "2026-07-13T12:00:00Z"),
+        ]
+        row = self._risk_row(spark, orders, [self._stock(30)], tmp_path)
+        assert row["avg_daily_sales"] == pytest.approx(15.0)
+        assert row["days_of_stock"] == pytest.approx(2.0)
+
+    def test_same_day_orders_count_as_one_active_day(self, spark, tmp_path):
+        # 同日 2 件 (10 + 20) → active_days=1 なので平均は 30
+        # 時刻は UTC-8〜UTC+10 のどのセッション TZ でも同じ日に入る値にする
+        orders = [
+            self._sale("ORD-001", 10, "2026-07-12T09:00:00Z"),
+            self._sale("ORD-002", 20, "2026-07-12T12:00:00Z"),
+        ]
+        row = self._risk_row(spark, orders, [self._stock(30)], tmp_path)
+        assert row["avg_daily_sales"] == pytest.approx(30.0)
+        assert row["days_of_stock"] == pytest.approx(1.0)
+
+    def test_product_with_sales_but_no_inventory_row_is_absent(self, spark, tmp_path):
+        # 現状の挙動を固定。仕様は未確定: join の起点が在庫側なので出力に出ない
+        orders = [
+            self._sale("ORD-001", 10, "2026-07-12T12:00:00Z", product="SKU-001"),
+            self._sale("ORD-002", 10, "2026-07-12T12:00:00Z", product="SKU-GHOST"),
+        ]
+        risk = self._run(spark, orders, [self._stock(50)], tmp_path)
+        ids = {r["product_id"] for r in risk.collect()}
+        assert ids == {"SKU-001"}
+
 
 # ---------------------------------------------------------------------------
 # Price Anomalies
