@@ -64,7 +64,6 @@ def make_order(spark: SparkSession, **overrides) -> object:
 
 
 class TestOrdersQuarantine:
-
     def test_null_order_id_is_quarantined(self, spark):
         df = make_order(spark, order_id=None)
         clean, quarantine = validate_orders(df)
@@ -139,7 +138,6 @@ class TestOrdersQuarantine:
 
 
 class TestInventoryValidation:
-
     def _make_inv(self, spark, **overrides):
         defaults = {
             "product_id": "SKU-001",
@@ -179,7 +177,6 @@ class TestInventoryValidation:
 
 
 class TestPriceEventsValidation:
-
     def _make_pe(self, spark, **overrides):
         defaults = {
             "product_id": "SKU-001",

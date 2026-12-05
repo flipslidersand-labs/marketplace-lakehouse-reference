@@ -165,7 +165,7 @@ if not anomaly_df.empty:
 
     if "price_change_ratio" in anomaly_display.columns:
         anomaly_display["price_change_pct"] = anomaly_display["price_change_ratio"].apply(
-            lambda x: f"{x*100:+.1f}%" if pd.notna(x) else "—"
+            lambda x: f"{x * 100:+.1f}%" if pd.notna(x) else "—"
         )
         anomaly_display = anomaly_display.drop(columns=["price_change_ratio"])
 
