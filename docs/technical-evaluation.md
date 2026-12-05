@@ -26,7 +26,7 @@ The technical evaluation is successful when all of the following are true:
 | Duplicate orders cannot inflate revenue                  | Duplicate order IDs quarantined; Gold revenue computed from Silver only |
 | Inventory risk can be calculated                         | `gold.inventory_risk` contains `days_of_stock` and `risk_level` per SKU |
 | Abnormal price changes are visible                       | `gold.price_anomalies` flags events with `abs(change) >= 30%`           |
-| Gold datasets can be consumed by an external application | Streamlit app queries Gold via Databricks SQL and renders KPI cards     |
+| Gold datasets can be consumed by an external application | Streamlit reads Gold parquet; Databricks SQL path unverified            |
 
 ## Architecture Decision: Medallion Architecture
 
@@ -106,8 +106,8 @@ This evaluation has a single copy of each Delta table. A production implementati
 
 ### Workload Isolation
 
-This evaluation uses a single Databricks workspace and SQL Warehouse. A production implementation would isolate pipeline workloads from serving workloads to prevent query latency spikes when large pipeline jobs run.
+This evaluation assumes a single Databricks workspace and SQL Warehouse; that path is implemented but not verified here. A production implementation would isolate pipeline workloads from serving workloads to prevent query latency spikes when large pipeline jobs run.
 
 ### SQL Warehouse Sizing
 
-The Streamlit application queries Gold tables on a single SQL Warehouse. A production implementation would right-size the warehouse for expected query concurrency and configure auto-stop to avoid idle costs.
+The Streamlit application is written to query Gold tables on a single SQL Warehouse, but that path is not verified here (the demo reads local Gold parquet). A production implementation would right-size the warehouse for expected query concurrency and configure auto-stop to avoid idle costs.
