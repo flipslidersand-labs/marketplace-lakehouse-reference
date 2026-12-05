@@ -13,6 +13,7 @@ Rules:
   Inventory:
     - product_id must not be null          → MISSING_PRODUCT_ID
     - warehouse must not be null           → MISSING_WAREHOUSE
+    - quantity must be numeric (cast from str) → INVALID_QUANTITY
     - updated_at must be parseable         → INVALID_TIMESTAMP
     - negative quantity is flagged but not quarantined → negative_stock=true
 
@@ -141,6 +142,7 @@ def validate_inventory(df: DataFrame) -> tuple[DataFrame, DataFrame]:
     typed = (
         typed.withColumn("_null_product_id", F.col("product_id").isNull())
         .withColumn("_null_warehouse", F.col("warehouse").isNull())
+        .withColumn("_bad_quantity", F.col("quantity_int").isNull())
         .withColumn("_bad_timestamp", F.col("updated_at_ts").isNull())
     )
 
@@ -148,6 +150,7 @@ def validate_inventory(df: DataFrame) -> tuple[DataFrame, DataFrame]:
         "_quarantine_reason",
         F.when(F.col("_null_product_id"), F.lit("MISSING_PRODUCT_ID"))
         .when(F.col("_null_warehouse"), F.lit("MISSING_WAREHOUSE"))
+        .when(F.col("_bad_quantity"), F.lit("INVALID_QUANTITY"))
         .when(F.col("_bad_timestamp"), F.lit("INVALID_TIMESTAMP"))
         .otherwise(F.lit(None).cast(StringType())),
     )

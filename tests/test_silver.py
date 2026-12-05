@@ -163,6 +163,18 @@ class TestInventoryValidation:
         assert clean.count() == 0
         assert quarantine.filter(F.col("_quarantine_reason") == "INVALID_TIMESTAMP").count() == 1
 
+    def test_non_numeric_quantity_quarantined(self, spark):
+        df = self._make_inv(spark, quantity="abc")
+        clean, quarantine = validate_inventory(df)
+        assert clean.count() == 0
+        assert quarantine.filter(F.col("_quarantine_reason") == "INVALID_QUANTITY").count() == 1
+
+    def test_empty_quantity_quarantined(self, spark):
+        df = self._make_inv(spark, quantity="")
+        clean, quarantine = validate_inventory(df)
+        assert clean.count() == 0
+        assert quarantine.filter(F.col("_quarantine_reason") == "INVALID_QUANTITY").count() == 1
+
     def test_negative_stock_flagged_not_quarantined(self, spark):
         df = self._make_inv(spark, quantity="-5")
         clean, quarantine = validate_inventory(df)
