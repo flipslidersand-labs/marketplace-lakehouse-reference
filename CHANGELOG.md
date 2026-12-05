@@ -5,11 +5,13 @@ All notable changes to this project are documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 Versioning: [Semantic Versioning](https://semver.org/)
 
-> No version has been tagged yet. The entries below summarize the git history up to the first release.
-
 ---
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-05
+
+First release. The entries below summarize the git history up to this release.
 
 ### Added
 
