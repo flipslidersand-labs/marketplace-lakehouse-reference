@@ -16,6 +16,7 @@ Rules:
     - quantity must be numeric (cast from str) → INVALID_QUANTITY
     - updated_at must be parseable         → INVALID_TIMESTAMP
     - negative quantity is flagged but not quarantined → negative_stock=true
+    - duplicate (product_id, warehouse) (keep latest) → DUPLICATE_INVENTORY
 
   Price Events:
     - product_id must not be null          → MISSING_PRODUCT_ID
@@ -157,6 +158,22 @@ def validate_inventory(df: DataFrame) -> tuple[DataFrame, DataFrame]:
 
     invalid = typed.filter(F.col("_quarantine_reason").isNotNull())
     valid = typed.filter(F.col("_quarantine_reason").isNull())
+
+    # Deduplicate snapshots: keep the latest updated_at per (product_id, warehouse).
+    # Ties keep the smaller quantity so a stock-out is not hidden.
+    from pyspark.sql.window import Window
+
+    w = Window.partitionBy("product_id", "warehouse").orderBy(
+        F.col("updated_at_ts").desc(), F.col("quantity_int").asc()
+    )
+    valid = valid.withColumn("_row_num", F.row_number().over(w))
+
+    duplicates = valid.filter(F.col("_row_num") > 1).withColumn(
+        "_quarantine_reason", F.lit("DUPLICATE_INVENTORY")
+    )
+    valid = valid.filter(F.col("_row_num") == 1)
+
+    invalid = invalid.unionByName(duplicates, allowMissingColumns=True)
 
     # Flag negative stock — valid for data pipeline, but marked
     clean = valid.withColumn("negative_stock", F.col("quantity_int") < 0).select(

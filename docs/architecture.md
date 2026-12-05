@@ -69,17 +69,18 @@ Invalid records are never silently dropped. The quarantine table is the investig
 
 ### Silver Quarantine Reasons
 
-| Reason               | Table                             |
-| -------------------- | --------------------------------- |
-| `MISSING_ORDER_ID`   | orders                            |
-| `MISSING_PRODUCT_ID` | orders / inventory / price_events |
-| `INVALID_QUANTITY`   | orders                            |
-| `INVALID_PRICE`      | orders                            |
-| `INVALID_TIMESTAMP`  | all                               |
-| `DUPLICATE_ORDER`    | orders                            |
-| `MISSING_WAREHOUSE`  | inventory                         |
-| `INVALID_OLD_PRICE`  | price_events                      |
-| `INVALID_NEW_PRICE`  | price_events                      |
+| Reason                | Table                             |
+| --------------------- | --------------------------------- |
+| `MISSING_ORDER_ID`    | orders                            |
+| `MISSING_PRODUCT_ID`  | orders / inventory / price_events |
+| `INVALID_QUANTITY`    | orders / inventory                |
+| `INVALID_PRICE`       | orders                            |
+| `INVALID_TIMESTAMP`   | all                               |
+| `DUPLICATE_ORDER`     | orders                            |
+| `DUPLICATE_INVENTORY` | inventory                         |
+| `MISSING_WAREHOUSE`   | inventory                         |
+| `INVALID_OLD_PRICE`   | price_events                      |
+| `INVALID_NEW_PRICE`   | price_events                      |
 
 ## Gold Layer
 

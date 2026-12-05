@@ -102,6 +102,7 @@ Invalid records are **never silently dropped**. Each invalid record is written t
 | `INVALID_PRICE`                           | unit price is null or zero                                |
 | `INVALID_TIMESTAMP`                       | timestamp cannot be parsed                                |
 | `DUPLICATE_ORDER`                         | `order_id` appears more than once; earlier record removed |
+| `DUPLICATE_INVENTORY`                     | same product/warehouse again; older snapshot removed      |
 | `MISSING_WAREHOUSE`                       | inventory record has no warehouse                         |
 | `INVALID_OLD_PRICE` / `INVALID_NEW_PRICE` | price is null or zero                                     |
 
