@@ -47,7 +47,7 @@ Invalid records — missing IDs, malformed timestamps, zero quantities — have 
 | Duplicate orders cannot inflate revenue            | Duplicates quarantined; Gold computed from deduplicated Silver |
 | Inventory risk can be calculated                   | `days_of_stock` and `risk_level` per SKU in Gold               |
 | Abnormal price changes are visible                 | Price events with `abs(change) >= 30%` flagged in Gold         |
-| Gold data is consumable externally                 | Streamlit app queries Gold via Databricks SQL                  |
+| Gold data is consumable externally                 | Streamlit reads Gold parquet; Databricks SQL path unverified   |
 
 ---
 
@@ -290,7 +290,8 @@ Checked statically against code and tests (not executed).
 - [x] Every behaviour under "Running the Tests" has a test, and CI runs the suite
 - [x] Success criteria are implemented: source metadata, quarantine reasons, inventory risk, 30% price anomalies
 - [x] Delta operations exist, and a test shows replaying the same batch changes nothing
-- [ ] Gold is read through Databricks SQL and notebooks 01–04 run on a workspace (no test or CI covers this)
+
+Out of v1 scope (implemented but not verified): reading Gold through Databricks SQL (`app/databricks_client.py`) and running notebooks 01–04 on a workspace. No test or CI covers these, and this repository does not claim they work end to end.
 
 ## Production Considerations
 
