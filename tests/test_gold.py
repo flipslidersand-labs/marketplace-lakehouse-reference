@@ -237,6 +237,7 @@ class TestInventoryRisk:
         assert row["risk_level"] == "NORMAL"
 
     def test_zero_stock_with_sales_is_critical(self, spark, tmp_path):
+        # 現状の挙動を固定。仕様は未確定: 在庫 0 で売上ありなら days_of_stock=0 で CRITICAL
         orders = [self._sale("ORD-001", 10, "2026-07-12T12:00:00Z")]
         row = self._risk_row(spark, orders, [self._stock(0)], tmp_path)
         assert row["days_of_stock"] == pytest.approx(0.0)
@@ -276,9 +277,10 @@ class TestInventoryRisk:
 
     def test_same_day_orders_count_as_one_active_day(self, spark, tmp_path):
         # 同日 2 件 (10 + 20) → active_days=1 なので平均は 30
+        # 時刻は UTC-8〜UTC+10 のどのセッション TZ でも同じ日に入る値にする
         orders = [
-            self._sale("ORD-001", 10, "2026-07-12T10:00:00Z"),
-            self._sale("ORD-002", 20, "2026-07-12T14:00:00Z"),
+            self._sale("ORD-001", 10, "2026-07-12T09:00:00Z"),
+            self._sale("ORD-002", 20, "2026-07-12T12:00:00Z"),
         ]
         row = self._risk_row(spark, orders, [self._stock(30)], tmp_path)
         assert row["avg_daily_sales"] == pytest.approx(30.0)
