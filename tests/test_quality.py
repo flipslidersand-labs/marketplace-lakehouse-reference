@@ -14,7 +14,6 @@ from marketplace_lakehouse.quality import assert_all_positive, assert_no_nulls, 
 
 
 class TestQualityUtils:
-
     def test_quarantine_summary(self, spark):
         schema = StructType(
             [
