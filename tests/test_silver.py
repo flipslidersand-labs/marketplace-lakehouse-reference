@@ -182,6 +182,89 @@ class TestInventoryValidation:
         assert clean.filter(F.col("negative_stock")).count() == 1
         assert quarantine.count() == 0
 
+    def _make_inv_rows(self, spark, rows):
+        """rows: list of (product_id, warehouse, quantity, updated_at)."""
+        schema = StructType(
+            [
+                StructField("product_id", StringType(), True),
+                StructField("warehouse", StringType(), True),
+                StructField("quantity", StringType(), True),
+                StructField("updated_at", StringType(), True),
+                StructField("_ingested_at", StringType(), True),
+                StructField("_source_file", StringType(), True),
+            ]
+        )
+        data = [(p, w, q, u, "2026-07-12T09:00:00Z", "test") for p, w, q, u in rows]
+        return spark.createDataFrame(data, schema=schema)
+
+    def test_duplicate_snapshots_keep_latest(self, spark):
+        df = self._make_inv_rows(
+            spark,
+            [
+                ("SKU-001", "tokyo", "100", "2026-07-12T01:00:00Z"),
+                ("SKU-001", "tokyo", "30", "2026-07-12T02:00:00Z"),
+            ],
+        )
+        clean, quarantine = validate_inventory(df)
+        assert clean.count() == 1
+        assert clean.first()["quantity"] == 30
+        dup = quarantine.filter(F.col("_quarantine_reason") == "DUPLICATE_INVENTORY")
+        assert dup.count() == 1
+        assert dup.first()["quantity"] == "100"
+
+    def test_same_product_different_warehouse_both_kept(self, spark):
+        df = self._make_inv_rows(
+            spark,
+            [
+                ("SKU-001", "tokyo", "100", "2026-07-12T01:00:00Z"),
+                ("SKU-001", "osaka", "30", "2026-07-12T02:00:00Z"),
+            ],
+        )
+        clean, quarantine = validate_inventory(df)
+        assert clean.count() == 2
+        assert quarantine.count() == 0
+
+    def test_same_timestamp_keeps_smaller_quantity(self, spark):
+        df = self._make_inv_rows(
+            spark,
+            [
+                ("SKU-001", "tokyo", "100", "2026-07-12T01:00:00Z"),
+                ("SKU-001", "tokyo", "30", "2026-07-12T01:00:00Z"),
+            ],
+        )
+        clean, quarantine = validate_inventory(df)
+        assert clean.count() == 1
+        assert clean.first()["quantity"] == 30
+        assert quarantine.filter(F.col("_quarantine_reason") == "DUPLICATE_INVENTORY").count() == 1
+
+    def test_invalid_latest_row_leaves_older_valid_row(self, spark):
+        df = self._make_inv_rows(
+            spark,
+            [
+                ("SKU-001", "tokyo", "100", "2026-07-12T01:00:00Z"),
+                ("SKU-001", "tokyo", "30", "BAD"),
+            ],
+        )
+        clean, quarantine = validate_inventory(df)
+        assert clean.count() == 1
+        assert clean.first()["quantity"] == 100
+        assert quarantine.filter(F.col("_quarantine_reason") == "INVALID_TIMESTAMP").count() == 1
+
+    def test_latest_negative_row_wins_and_is_flagged(self, spark):
+        df = self._make_inv_rows(
+            spark,
+            [
+                ("SKU-001", "tokyo", "100", "2026-07-12T01:00:00Z"),
+                ("SKU-001", "tokyo", "-5", "2026-07-12T02:00:00Z"),
+            ],
+        )
+        clean, quarantine = validate_inventory(df)
+        assert clean.count() == 1
+        row = clean.first()
+        assert row["quantity"] == -5
+        assert row["negative_stock"] is True
+        assert quarantine.filter(F.col("_quarantine_reason") == "DUPLICATE_INVENTORY").count() == 1
+
 
 # ---------------------------------------------------------------------------
 # Price Events
