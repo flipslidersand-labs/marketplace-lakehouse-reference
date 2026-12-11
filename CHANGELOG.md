@@ -9,6 +9,20 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ## [Unreleased]
 
+### Added
+
+- Unit tests for the Bronze layer (#28).
+- Characterization tests that pin the boundary values of `inventory_risk` (#34).
+
+### Changed
+
+- Added upper bounds (`<4`) to the `pyspark` and `delta-spark` dependencies (#30).
+
+### Fixed
+
+- Silver now quarantines inventory rows whose `quantity` cannot be converted to a number, with reason `INVALID_QUANTITY` (#29).
+- Silver now keeps only the latest row per product/warehouse for duplicate inventory records, and quarantines the rest as `DUPLICATE_INVENTORY` (#33).
+
 ## [0.1.0] - 2026-12-05
 
 First release. The entries below summarize the git history up to this release.
