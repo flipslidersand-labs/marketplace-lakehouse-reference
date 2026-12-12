@@ -19,6 +19,7 @@ def spark():
         )
         .config("spark.sql.shuffle.partitions", "4")
         .config("spark.driver.memory", "2g")
+        .config("spark.sql.session.timeZone", "UTC")
     )
     session = configure_spark_with_delta_pip(builder).getOrCreate()
     session.sparkContext.setLogLevel("WARN")
