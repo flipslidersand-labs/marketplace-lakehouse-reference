@@ -11,6 +11,7 @@ import sys
 import pytest
 from pyspark.sql import functions as F
 from pyspark.sql.types import (
+    BooleanType,
     DoubleType,
     LongType,
     StringType,
@@ -50,7 +51,7 @@ INVENTORY_SCHEMA = StructType(
         StructField("warehouse", StringType(), True),
         StructField("quantity", LongType(), True),
         StructField("updated_at", TimestampType(), True),
-        StructField("negative_stock", StringType(), True),
+        StructField("negative_stock", BooleanType(), True),
         StructField("_ingested_at", StringType(), True),
         StructField("_source_file", StringType(), True),
     ]
