@@ -63,7 +63,7 @@ def merge_upsert(
         return
 
     target = DeltaTable.forPath(spark, target_path)
-    condition = " AND ".join(f"t.{c} = s.{c}" for c in key_cols)
+    condition = " AND ".join(f"t.{_quote_ident(c)} = s.{_quote_ident(c)}" for c in key_cols)
     (
         target.alias("t")
         .merge(updates.alias("s"), condition)

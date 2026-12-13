@@ -80,6 +80,19 @@ class TestMergeUpsert:
         }
         assert rows == {"o1": 9, "o2": 1, "o3": 4}
 
+    def test_merge_key_column_with_space(self, spark, tmp_path):
+        path = str(tmp_path / "orders")
+        spark.sql(
+            f"CREATE TABLE delta.`{path}` (`order id` STRING, qty INT) USING delta "
+            "TBLPROPERTIES ('delta.columnMapping.mode'='name', "
+            "'delta.minReaderVersion'='2', 'delta.minWriterVersion'='5')"
+        )
+        spark.sql(f"INSERT INTO delta.`{path}` VALUES ('o1', 1)")
+        updates = spark.createDataFrame([("o1", 9), ("o2", 4)], "`order id` STRING, qty INT")
+        merge_upsert(spark, updates, path, ["order id"])
+        rows = {r["order id"]: r["qty"] for r in spark.read.format("delta").load(path).collect()}
+        assert rows == {"o1": 9, "o2": 4}
+
     def test_missing_key_column_raises(self, spark, tmp_path):
         import pytest
 
