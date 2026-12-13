@@ -153,6 +153,24 @@ class TestMaintenance:
         optimize_table(spark, path, zorder_by=["product_id"])
         assert spark.read.format("delta").load(path).count() == 2
 
+    def test_optimize_path_with_backtick(self, spark, tmp_path):
+        path = str(tmp_path / "or`ders")
+        merge_upsert(spark, _orders(spark, [("o1", "p1", 1, 1.0)]), path, ["order_id"])
+        optimize_table(spark, path)
+        optimize_table(spark, path, zorder_by=["product_id"])
+        assert spark.read.format("delta").load(path).count() == 1
+
+    def test_optimize_zorder_reserved_word_and_space_columns(self, spark, tmp_path):
+        path = str(tmp_path / "orders")
+        spark.sql(
+            f"CREATE TABLE delta.`{path}` (`order` STRING, `unit price` DOUBLE) USING delta "
+            "TBLPROPERTIES ('delta.columnMapping.mode'='name', "
+            "'delta.minReaderVersion'='2', 'delta.minWriterVersion'='5')"
+        )
+        spark.sql(f"INSERT INTO delta.`{path}` VALUES ('o1', 1.0), ('o2', 2.0)")
+        optimize_table(spark, path, zorder_by=["order", "unit price"])
+        assert spark.read.format("delta").load(path).count() == 2
+
     def test_vacuum_runs_without_error(self, spark, tmp_path):
         path = str(tmp_path / "orders")
         merge_upsert(spark, _orders(spark, [("o1", "p1", 1, 1.0)]), path, ["order_id"])

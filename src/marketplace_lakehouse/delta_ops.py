@@ -24,6 +24,11 @@ from delta.tables import DeltaTable
 from pyspark.sql import DataFrame, SparkSession
 
 
+def _quote_ident(name: str) -> str:
+    """Backtick-quote a Spark SQL identifier, doubling embedded backticks."""
+    return "`" + name.replace("`", "``") + "`"
+
+
 def table_exists(spark: SparkSession, path: str) -> bool:
     """True if a Delta table already exists at ``path``."""
     return DeltaTable.isDeltaTable(spark, path)
@@ -79,9 +84,11 @@ def optimize_table(
     FDE pulls when read latency degrades. ZORDER co-locates rows by the given
     columns so that predicate push-down skips more files.
     """
-    target = f"delta.`{path}`"
+    # DeltaTable.optimize() builds the same unescaped SQL internally (it breaks
+    # on a backtick in the path), so quote every identifier ourselves.
+    target = f"delta.{_quote_ident(path)}"
     if zorder_by:
-        cols = ", ".join(zorder_by)
+        cols = ", ".join(_quote_ident(c) for c in zorder_by)
         spark.sql(f"OPTIMIZE {target} ZORDER BY ({cols})")
     else:
         spark.sql(f"OPTIMIZE {target}")
