@@ -34,6 +34,12 @@ jobs:
       - name: Install dependencies
         run: pip install -e ".[dev]" pyarrow
 
+      - name: Audit dependencies (pip-audit)
+        # 自リポは PyPI に無いので editable を除き、解決済みの依存だけを既知脆弱性と照合する
+        run: |
+          pip install pip-audit --quiet
+          pip-audit --skip-editable
+
       - name: Run tests
         run: pytest tests/ -v --tb=short
 
