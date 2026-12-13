@@ -28,6 +28,22 @@ class TestQualityUtils:
         assert summary["MISSING_ORDER_ID"] == 2
         assert summary["INVALID_TIMESTAMP"] == 1
 
+    def test_quarantine_summary_empty_input_characterization(self, spark):
+        schema = StructType([StructField("_quarantine_reason", StringType(), True)])
+        df = spark.createDataFrame([], schema=schema)
+        assert quarantine_summary(df) == {}
+
+    def test_quarantine_summary_null_reason_characterization(self, spark):
+        schema = StructType([StructField("_quarantine_reason", StringType(), True)])
+        df = spark.createDataFrame([(None,), (None,), ("MISSING_ORDER_ID",)], schema=schema)
+        assert quarantine_summary(df) == {None: 2, "MISSING_ORDER_ID": 1}
+
+    def test_assert_all_positive_ignores_nulls_characterization(self, spark):
+        # NULL <= 0 evaluates to NULL, so filter drops the row and no error is raised.
+        schema = StructType([StructField("qty", LongType(), True)])
+        df = spark.createDataFrame([(1,), (None,)], schema=schema)
+        assert_all_positive(df, "qty")  # should not raise
+
     def test_assert_no_nulls_passes(self, spark):
         schema = StructType([StructField("val", StringType(), True)])
         df = spark.createDataFrame([("a",), ("b",)], schema=schema)
