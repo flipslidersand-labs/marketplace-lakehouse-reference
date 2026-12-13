@@ -347,3 +347,76 @@ class TestPriceAnomalies:
         ]
         anomalies = self._run(spark, rows, tmp_path)
         assert anomalies.count() == 1
+
+    @staticmethod
+    def _event(old, new, product="SKU-001"):
+        return (product, old, new, _ts("2026-07-12T01:00:00Z"), "pricing-service", "t", "f")
+
+    # --- characterization: old_price が 0 / NULL (Gold 単体に防御は無い) ---
+    # 現状の挙動を固定する。仕様は未確定(Silver の quarantine に依存)。
+
+    def test_characterization_old_price_zero_is_dropped_without_error(self, spark, tmp_path):
+        # Spark(ANSI off) では x/0.0 は NULL になり、NULL は filter で落ちる。
+        # 0 → 非0 の値上げは本来「異常」と見なせるが、現状は出力に出ない。
+        anomalies = self._run(spark, [self._event(0.0, 100.0)], tmp_path)
+        assert anomalies.count() == 0
+
+    def test_characterization_old_price_zero_and_new_zero_is_dropped(self, spark, tmp_path):
+        # 0/0 も NULL になり出力に出ない
+        anomalies = self._run(spark, [self._event(0.0, 0.0)], tmp_path)
+        assert anomalies.count() == 0
+
+    def test_characterization_old_price_null_is_dropped(self, spark, tmp_path):
+        anomalies = self._run(spark, [self._event(None, 100.0)], tmp_path)
+        assert anomalies.count() == 0
+
+    def test_characterization_new_price_null_is_dropped(self, spark, tmp_path):
+        anomalies = self._run(spark, [self._event(100.0, None)], tmp_path)
+        assert anomalies.count() == 0
+
+    def test_zero_or_null_old_price_does_not_hide_valid_anomaly(self, spark, tmp_path):
+        rows = [
+            self._event(0.0, 100.0, product="SKU-ZERO"),
+            self._event(None, 100.0, product="SKU-NULL"),
+            self._event(1000.0, 1500.0, product="SKU-OK"),
+        ]
+        anomalies = self._run(spark, rows, tmp_path)
+        assert [r["product_id"] for r in anomalies.collect()] == ["SKU-OK"]
+
+    # --- 閾値 0.30 付近の浮動小数点 ---
+
+    @pytest.mark.parametrize(
+        ("old", "new"),
+        [
+            (10.0, 13.0),  # 比率はちょうど 0.3
+            (100.0, 70.0),  # 比率はちょうど -0.3(abs で比較)
+            (0.7, 0.91),  # 比率は 0.3000000000000001(閾値の直上)
+            (0.3, 0.39),  # 比率は 0.3000000000000001(閾値の直上)
+            (1000.0, 1300.01),  # 0.30001
+            (1000.0, 699.99),  # -0.30001
+        ],
+    )
+    def test_ratio_at_or_just_above_threshold_is_flagged(self, spark, tmp_path, old, new):
+        anomalies = self._run(spark, [self._event(old, new)], tmp_path)
+        assert anomalies.count() == 1
+
+    @pytest.mark.parametrize(
+        ("old", "new"),
+        [
+            (1000.0, 1299.99),  # 0.29999
+            (1000.0, 700.01),  # -0.29999
+            (1000.0, 1299.9999999999998),  # 0.29999999999999977
+        ],
+    )
+    def test_ratio_just_below_threshold_is_not_flagged(self, spark, tmp_path, old, new):
+        anomalies = self._run(spark, [self._event(old, new)], tmp_path)
+        assert anomalies.count() == 0
+
+    def test_characterization_float_error_pushes_exact_30_percent_below_threshold(
+        self, spark, tmp_path
+    ):
+        # 1.1 → 1.43 は数学的にはちょうど +30% だが、double の表現誤差で
+        # 比率が 0.2999999999999998 になり、閾値を下回って flagged されない。
+        # 比較に許容誤差(epsilon)や Decimal を使っていないことの現状固定。
+        anomalies = self._run(spark, [self._event(1.1, 1.43)], tmp_path)
+        assert anomalies.count() == 0
