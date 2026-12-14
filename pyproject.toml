@@ -37,6 +37,8 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# tests/test_app_load_error.py が app パッケージを import するためリポ直下を通す
+pythonpath = ["."]
 python_files = ["test_*.py"]
 
 [tool.ruff]
