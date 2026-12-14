@@ -146,13 +146,24 @@ All operations are path-based, so they run identically on a laptop and on a Data
 ```text
 marketplace-lakehouse-reference/
 ├── README.md
+├── CHANGELOG.md                    # Release notes (Keep a Changelog)
+├── AGENTS.md                       # Guidance for AI coding agents
 ├── LICENSE                         # Apache 2.0
 ├── pyproject.toml
 ├── databricks.yml
+├── run_pipeline.py                 # Local Bronze → Silver → Gold run + parquet export
 ├── .env.example
 ├── .gitignore
 │
+├── .github/
+│   ├── pull_request_template.md
+│   └── workflows/
+│       ├── ci.yml                  # Tests (pytest)
+│       └── quality.yml             # Secrets scan (gitleaks)
+│
 ├── docs/
+│   ├── adr/                        # Architecture decision records
+│   ├── assets/                     # Screenshots used in this README
 │   ├── architecture.md             # System design and data flow
 │   ├── customer-scenario.md        # Customer problem and evaluation scope
 │   ├── technical-evaluation.md     # Success criteria and architecture decisions
@@ -183,6 +194,7 @@ marketplace-lakehouse-reference/
 │
 └── tests/
     ├── conftest.py                  # Shared SparkSession fixture
+    ├── test_bronze.py               # Bronze ingestion tests
     ├── test_silver.py               # Silver acceptance tests
     ├── test_gold.py                 # Gold metric tests
     ├── test_quality.py              # Quality utility tests
