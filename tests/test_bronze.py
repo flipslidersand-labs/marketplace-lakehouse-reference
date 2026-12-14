@@ -97,6 +97,32 @@ def test_ingest_orders_broken_json_line_is_null_row_with_metadata(spark, tmp_pat
     _assert_metadata(rows, src)
 
 
+def test_ingest_orders_broken_json_line_keeps_raw_text(spark, tmp_path):
+    out = str(tmp_path / "bronze_orders")
+    ingest_orders(spark, _orders_file(tmp_path), out)
+
+    rows = spark.read.format("delta").load(out).collect()
+    broken = [r for r in rows if r["order_id"] is None]
+    assert [r["_corrupt_record"] for r in broken] == ['{"order_id":"O4","product_id":']
+    assert all(r["_corrupt_record"] is None for r in rows if r["order_id"])
+
+
+def test_ingest_price_events_broken_json_line_keeps_raw_text(spark, tmp_path):
+    src = _write(
+        tmp_path / "price_events.jsonl",
+        [
+            '{"product_id":"P1","old_price":"1","new_price":"2"}',
+            '{"product_id":"P3","old_price":',
+        ],
+    )
+    out = str(tmp_path / "bronze_price_events")
+    ingest_price_events(spark, src, out)
+
+    rows = spark.read.format("delta").load(out).collect()
+    raw = [r["_corrupt_record"] for r in rows if r["_corrupt_record"]]
+    assert raw == ['{"product_id":"P3","old_price":']
+
+
 def test_ingest_orders_returns_dataframe_with_metadata(spark, tmp_path):
     src = _orders_file(tmp_path)
     out = str(tmp_path / "bronze_orders")
