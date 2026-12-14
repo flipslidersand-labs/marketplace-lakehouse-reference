@@ -23,6 +23,8 @@ def _ingestion_timestamp() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+CORRUPT_RECORD_COLUMN = "_corrupt_record"
+
 # Raw schemas — intentionally loose to absorb schema drift and bad values.
 # Numeric fields use StringType at Bronze so invalid values are not dropped.
 
@@ -35,6 +37,7 @@ ORDER_SCHEMA = StructType(
         StructField("unit_price", StringType(), True),
         StructField("ordered_at", StringType(), True),
         StructField("extra_field", StringType(), True),  # schema drift
+        StructField(CORRUPT_RECORD_COLUMN, StringType(), True),  # raw text of broken JSON lines
     ]
 )
 
@@ -54,6 +57,7 @@ PRICE_EVENT_SCHEMA = StructType(
         StructField("new_price", StringType(), True),
         StructField("changed_at", StringType(), True),
         StructField("source", StringType(), True),
+        StructField(CORRUPT_RECORD_COLUMN, StringType(), True),  # raw text of broken JSON lines
     ]
 )
 
@@ -65,7 +69,12 @@ def _add_metadata(df: DataFrame, source_file: str) -> DataFrame:
 
 
 def ingest_orders(spark: SparkSession, source_path: str, output_path: str) -> DataFrame:
-    df = spark.read.option("mode", "PERMISSIVE").schema(ORDER_SCHEMA).json(source_path)
+    df = (
+        spark.read.option("mode", "PERMISSIVE")
+        .option("columnNameOfCorruptRecord", CORRUPT_RECORD_COLUMN)
+        .schema(ORDER_SCHEMA)
+        .json(source_path)
+    )
     df = _add_metadata(df, source_path)
     df.write.format("delta").mode("overwrite").save(output_path)
     return df
@@ -84,7 +93,12 @@ def ingest_inventory(spark: SparkSession, source_path: str, output_path: str) ->
 
 
 def ingest_price_events(spark: SparkSession, source_path: str, output_path: str) -> DataFrame:
-    df = spark.read.option("mode", "PERMISSIVE").schema(PRICE_EVENT_SCHEMA).json(source_path)
+    df = (
+        spark.read.option("mode", "PERMISSIVE")
+        .option("columnNameOfCorruptRecord", CORRUPT_RECORD_COLUMN)
+        .schema(PRICE_EVENT_SCHEMA)
+        .json(source_path)
+    )
     df = _add_metadata(df, source_path)
     df.write.format("delta").mode("overwrite").save(output_path)
     return df
