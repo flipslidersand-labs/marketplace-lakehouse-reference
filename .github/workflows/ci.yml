@@ -27,7 +27,8 @@ jobs:
       - name: Cache Delta Lake JARs
         uses: actions/cache@v4
         with:
-          path: ~/.ivy2.5.2
+          # Spark 3.5(pyproject の pyspark<4)の Ivy 既定。~/.ivy2.5.2 は Spark 4 の既定で空になる
+          path: ~/.ivy2
           key: delta-jars-${{ hashFiles('pyproject.toml') }}
           restore-keys: delta-jars-
 
