@@ -12,7 +12,7 @@ jobs:
     with:
       python-version: "3.12"
       install-command: "pip install pytest pytest-cov --quiet"
-      run-lint: false
+      run-lint: true
       run-tests: false
       runner: ubuntu-latest
 
