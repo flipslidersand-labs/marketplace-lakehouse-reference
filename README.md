@@ -17,6 +17,16 @@ The goal is not to demonstrate PySpark syntax. The goal is to show how a custome
 
 ---
 
+## Status / 現状
+
+- Updated: 2026-12-26
+- Stage: A sample pipeline that cleans fictional marketplace data through Bronze, Silver and Gold runs end to end locally. Since v0.1.0, bad-data handling was fixed and tests were added. The Databricks SQL path is unverified.
+- Next: Review and merge PR #48 (enable lint) and PR #49 (dependency updates and audit). Spark 4 support (#26) waits for a decision to upgrade.
+
+- 更新日: 2026-12-26
+- 段階: 架空の通販データを Bronze、Silver、Gold の順に整える見本が、手元で最後まで動く。v0.1.0 のあと、不正データの扱いを直しテストを足した。Databricks SQL との接続は未確認。
+- 次にやること: lint を有効にする PR #48 と、依存の更新と検査を足す PR #49 を確認してマージする。Spark 4 への対応 #26 は、上げる判断を待っている。
+
 ## Customer Problem
 
 **Acme Marketplace** operates three independent systems that produce data in different formats on different schedules:
