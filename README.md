@@ -17,6 +17,17 @@ The goal is not to demonstrate PySpark syntax. The goal is to show how a custome
 
 ---
 
+## Status / 現状
+
+- Updated: 2026-12-27 / 更新日: 2026-12-27
+- Stage: v0.1.0 is released. The Bronze, Silver and Gold layers each have tests, and 120 tests pass in CI on main. The full local run has no automated test, and the Databricks path is unverified. / 段階: v0.1.0 を公開済み。Bronze・Silver・Gold の各層にテストがあり、main の CI で 120 件が通っている。手元で最初から最後まで通す自動テストは無く、Databricks 側は未検証。
+- Next: Decide on PR #48 (enable lint) and PR #49 (automated dependency updates), then fix the local run to UTC so that daily revenue does not depend on the PC. / 次にやること: PR #48(lint を有効にする)と PR #49(依存の自動更新)を判断する。次に、手元の実行を UTC に固定し、日ごとの売上が PC の設定で変わらないようにする。
+
+## Analysis / 分析
+
+- [Analysis](docs/analysis.md) (Japanese): guidelines for changes, assessment, and improvements / 改修の指針・観点別の評価・改善点
+- [Metrics](docs/metrics.csv): weekly commits, pull requests, and issues / 週ごとのコミット・PR・Issue など
+
 ## Customer Problem
 
 **Acme Marketplace** operates three independent systems that produce data in different formats on different schedules:
