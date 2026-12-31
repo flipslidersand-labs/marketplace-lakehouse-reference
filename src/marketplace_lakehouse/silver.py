@@ -45,6 +45,8 @@ def validate_orders(df: DataFrame) -> tuple[DataFrame, DataFrame]:
     Returns (clean_df, quarantine_df).
     clean_df has proper types; quarantine_df includes _quarantine_reason.
     Deduplication: for duplicate order_ids, keep the row with the latest ordered_at.
+    Ties on ordered_at are broken by latest _ingested_at, then smaller quantity, smaller
+    unit_price, then product_id, channel and _source_file ascending (deterministic).
     """
     # Cast to proper types; NULL on cast failure is the quarantine signal
     typed = (
@@ -76,10 +78,21 @@ def validate_orders(df: DataFrame) -> tuple[DataFrame, DataFrame]:
     invalid = typed.filter(F.col("_quarantine_reason").isNotNull())
     valid = typed.filter(F.col("_quarantine_reason").isNull())
 
-    # Deduplicate: window over order_id, keep latest ordered_at
+    # Deduplicate: window over order_id, keep latest ordered_at.
+    # Ties are broken deterministically so reruns and input row order never change the
+    # survivor: latest _ingested_at, then smaller quantity, smaller unit_price, then
+    # product_id / channel / _source_file ascending.
     from pyspark.sql.window import Window
 
-    w = Window.partitionBy("order_id").orderBy(F.col("ordered_at_ts").desc())
+    w = Window.partitionBy("order_id").orderBy(
+        F.col("ordered_at_ts").desc(),
+        F.col("_ingested_at").desc(),
+        F.col("quantity_int").asc(),
+        F.col("unit_price_dbl").asc(),
+        F.col("product_id").asc(),
+        F.col("channel").asc(),
+        F.col("_source_file").asc(),
+    )
     valid = valid.withColumn("_row_num", F.row_number().over(w))
 
     duplicates = valid.filter(F.col("_row_num") > 1).withColumn(

@@ -131,6 +131,31 @@ class TestOrdersQuarantine:
         # The earlier duplicate is quarantined
         assert quarantine.filter(F.col("_quarantine_reason") == "DUPLICATE_ORDER").count() == 1
 
+    def test_same_ordered_at_survivor_independent_of_row_order(self, spark):
+        schema = StructType(
+            [
+                StructField("order_id", StringType(), True),
+                StructField("product_id", StringType(), True),
+                StructField("channel", StringType(), True),
+                StructField("quantity", StringType(), True),
+                StructField("unit_price", StringType(), True),
+                StructField("ordered_at", StringType(), True),
+                StructField("_ingested_at", StringType(), True),
+                StructField("_source_file", StringType(), True),
+            ]
+        )
+        a = ("ORD-1", "SKU-1", "web", "5", "900", "2026-07-12T01:00:00Z", "t", "f")
+        b = ("ORD-1", "SKU-1", "web", "2", "1100", "2026-07-12T01:00:00Z", "t", "f")
+        survivors = set()
+        for rows in ([a, b], [b, a]):
+            # one partition per row so physical order really differs
+            df = spark.createDataFrame(rows, schema=schema).repartition(2)
+            clean, quarantine = validate_orders(df)
+            assert clean.count() == 1
+            assert quarantine.filter(F.col("_quarantine_reason") == "DUPLICATE_ORDER").count() == 1
+            survivors.add(clean.first()["quantity"])
+        assert survivors == {2}
+
 
 # ---------------------------------------------------------------------------
 # Inventory
