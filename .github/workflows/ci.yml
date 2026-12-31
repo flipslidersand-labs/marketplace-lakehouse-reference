@@ -6,9 +6,20 @@ on:
   pull_request:
     branches: [main]
 
+# GITHUB_TOKEN はチェックアウトに要る読み取りだけにする
+permissions:
+  contents: read
+
+# 同じブランチ/PR の古い実行は取り消す(main への push は取り消さない)
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
-    runs-on: ${{ vars.GATE_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.GATE_RUNNER || 'ubuntu-latest' }}
+    # 通常は約 4 分。Ivy 解決や Spark のハングでランナーを占有しない上限
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +38,8 @@ jobs:
       - name: Cache Delta Lake JARs
         uses: actions/cache@v4
         with:
-          path: ~/.ivy2.5.2
+          # Spark 3.5(pyproject の pyspark<4)の Ivy 既定。~/.ivy2.5.2 は Spark 4 の既定で空になる
+          path: ~/.ivy2
           key: delta-jars-${{ hashFiles('pyproject.toml') }}
           restore-keys: delta-jars-
 

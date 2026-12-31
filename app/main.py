@@ -32,6 +32,7 @@ from app.databricks_client import (
     fetch_kpi_summary,
     fetch_price_anomalies,
 )
+from app.load_error import report_load_failure
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -68,10 +69,10 @@ with st.spinner("Loading Gold tables..."):
         risk_df = pd.DataFrame()
         anomaly_df = pd.DataFrame()
         revenue_df = pd.DataFrame()
-        error = str(e)
+        error = report_load_failure(e)
 
 if error:
-    st.error(f"Failed to load data: {error}")
+    st.error(error)
 
 # ---------------------------------------------------------------------------
 # KPI Cards
