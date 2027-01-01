@@ -36,7 +36,7 @@ jobs:
           python-version: "3.12"
 
       - name: Cache Delta Lake JARs
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           # Spark 3.5(pyproject の pyspark<4)の Ivy 既定。~/.ivy2.5.2 は Spark 4 の既定で空になる
           path: ~/.ivy2
